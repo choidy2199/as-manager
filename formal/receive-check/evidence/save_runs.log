@@ -1,0 +1,78 @@
+== sane_stale
+Error: Invariant SanityNoStale is violated.
+3229 states generated, 1029 distinct states found, 410 states left on queue.
+The depth of the complete state graph search is 12.
+Finished in 00s at (2026-11-25 15:30:53)
+RESULT: exit 12 — invariant violated
+== sane_acked
+Error: Invariant SanityNoAllAcked is violated.
+8262126 states generated, 1990671 distinct states found, 640085 states left on queue.
+The depth of the complete state graph search is 24.
+Finished in 11s at (2026-11-25 15:31:05)
+RESULT: exit 12 — invariant violated
+== sane_late
+Error: Invariant SanityNoCancelledLanding is violated.
+2657 states generated, 847 distinct states found, 410 states left on queue.
+The depth of the complete state graph search is 10.
+Finished in 00s at (2026-11-25 15:31:06)
+RESULT: exit 12 — invariant violated
+== cur_kept
+Error: Invariant AckedKept is violated.
+6967377 states generated, 1700852 distinct states found, 754736 states left on queue.
+The depth of the complete state graph search is 20.
+Finished in 08s at (2026-11-25 15:31:15)
+RESULT: exit 12 — invariant violated
+== cur_ryw
+Error: Invariant ReadOwnWrite is violated.
+48321 states generated, 14499 distinct states found, 7632 states left on queue.
+The depth of the complete state graph search is 12.
+Finished in 00s at (2026-11-25 15:31:16)
+RESULT: exit 12 — invariant violated
+== mut_keep
+Error: Invariant NoBlindOverwrite is violated.
+342566 states generated, 93106 distinct states found, 45897 states left on queue.
+The depth of the complete state graph search is 15.
+Finished in 01s at (2026-11-25 15:31:17)
+RESULT: exit 12 — invariant violated
+== mut_seen
+Error: Invariant NoBlindOverwrite is violated.
+316805 states generated, 85414 distinct states found, 39978 states left on queue.
+The depth of the complete state graph search is 15.
+Finished in 01s at (2026-11-25 15:31:18)
+RESULT: exit 12 — invariant violated
+== mut_row
+Error: Invariant ReadOwnWrite is violated.
+60103 states generated, 17382 distinct states found, 8570 states left on queue.
+The depth of the complete state graph search is 13.
+Finished in 00s at (2026-11-25 15:31:19)
+RESULT: exit 12 — invariant violated
+== mut_op
+Error: Invariant NoBlindOverwrite is violated.
+78362 states generated, 22758 distinct states found, 10511 states left on queue.
+The depth of the complete state graph search is 14.
+Finished in 00s at (2026-11-25 15:31:20)
+RESULT: exit 12 — invariant violated
+== fix_fill
+51796783 states generated, 9814844 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 41.
+Finished in 01min 11s at (2026-11-25 15:32:32)
+RESULT: exit 0 — no violation
+== fix_live
+8410841 states generated, 1814630 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 34.
+Finished in 09min 32s at (2026-11-25 15:42:05)
+RESULT: exit 0 — no violation
+== fix_dup
+217168577 states generated, 35388332 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 44.
+Finished in 05min 00s at (2026-11-25 15:47:06)
+RESULT: exit 0 — no violation
+== fix_main
+282690009 states generated, 49499908 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 45.
+Finished in 05min 51s at (2026-11-25 15:52:59)
+RESULT: exit 0 — no violation
+== fix_big (무작위 탐색 약 5분, 저장 6회·중복 도착·일괄·비우기 포함, 전수 아님, 시간으로 중단)
+Progress: 226352374 states checked, 2125308 traces generated (trace length: mean=50, var(x)=1600, sd=40)
+Progress: 335669083 states checked, 3151585 traces generated (trace length: mean=50, var(x)=237, sd=15)
+Progress: 452146370 states checked, 4245218 traces generated (trace length: mean=50, var(x)=588, sd=24)

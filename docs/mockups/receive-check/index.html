@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>입고체크 목업 (예시 데이터)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* 토큰: src/app/globals.css 와 동일 */
+:root{
+  --tl-primary:#185FA5;--tl-primary-dark:#0C447C;--tl-primary-light:#E6F1FB;
+  --tl-bg:#FFFFFF;--tl-bg-secondary:#F4F6FA;--tl-bg-tertiary:#EAECF2;
+  --tl-text:#1A1D23;--tl-text-secondary:#5A6070;--tl-text-hint:#9BA3B2;
+  --tl-border:#DDE1EB;--tl-border-strong:#B0B8CC;
+  --tl-success:#1D9E75;--tl-danger:#CC2222;--tl-danger-dark:#A81A1A;--tl-danger-bg:#FCEBEB;
+  --tl-warning-bg:#FAEEDA;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{overflow-x:hidden}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,sans-serif;background:var(--tl-bg-secondary);color:var(--tl-text);font-size:13px;min-height:100vh}
+button,input,select{font-family:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--tl-primary);outline-offset:1px}
+.num{font-variant-numeric:tabular-nums}
+
+/* ── 목업 조작 바 (실제 화면에 포함되지 않음) ── */
+.mockbar{background:#fff;border-bottom:1px solid var(--tl-border);padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.mockbar strong{font-size:13px;font-weight:600}
+.mockbar .tag{font-size:11px;color:var(--tl-text-secondary);background:var(--tl-bg-tertiary);border-radius:4px;padding:2px 8px}
+.mockbar label{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--tl-text-secondary)}
+.mockbar select{height:32px;padding:0 8px;font-size:12px;border:1px solid var(--tl-border);border-radius:6px;background:#fff;max-width:100%}
+.page{padding:24px 16px;max-width:900px}
+.page h1{font-size:18px;font-weight:600;margin-bottom:8px}
+.page p,.page li{color:var(--tl-text-secondary);line-height:1.7}
+.page ul{padding-left:18px;margin:8px 0 16px}
+
+/* ── 버튼 ── */
+.btn{height:32px;padding:6px 12px;font-size:13px;font-weight:600;border-radius:6px;cursor:pointer;border:1px solid transparent;white-space:nowrap;min-width:72px}
+.btn-primary{background:var(--tl-primary);color:#fff}
+.btn-primary:hover:not(:disabled){background:var(--tl-primary-dark)}
+.btn-secondary{background:transparent;color:var(--tl-primary);border-color:var(--tl-primary)}
+.btn-secondary:hover:not(:disabled){background:var(--tl-primary-light)}
+.btn-danger{background:var(--tl-danger);color:#fff}
+.btn-danger:hover:not(:disabled){background:var(--tl-danger-dark)}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn:disabled{background:var(--tl-border);border-color:var(--tl-border);color:#6B7280;cursor:not-allowed}
+
+/* ── 모달 공통 (기존 발주이력 4037~4045 스타일) ── */
+.overlay{position:fixed;inset:0;background:rgba(26,29,35,.5);display:flex;align-items:center;justify-content:center;padding:24px}
+#historyOverlay{z-index:10001}
+#receiveOverlay{z-index:10002}
+#printOverlay{z-index:10003}
+#confirmOverlay{z-index:10004}
+.overlay[hidden]{display:none}
+.modal{background:#fff;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);width:100%;max-height:85vh;display:flex;flex-direction:column;min-width:0}
+.modal-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:.5px solid var(--tl-border);flex-shrink:0}
+.modal-head h2{font-size:14px;font-weight:600}
+.modal-head h2 small{font-size:11px;font-weight:400;color:#6B7280;margin-left:8px}
+.x{background:none;border:none;font-size:18px;line-height:1;color:#6B7280;cursor:pointer;width:28px;height:28px;border-radius:4px;flex-shrink:0}
+.x:hover{background:var(--tl-bg-secondary);color:var(--tl-text)}
+.modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:.5px solid var(--tl-border);flex-shrink:0}
+.scroll{flex:1;overflow:auto;min-height:0}
+
+/* ── 발주이력 ── */
+#historyOverlay .modal{max-width:1400px}
+.filters{padding:10px 18px;display:flex;gap:8px;border-bottom:.5px solid var(--tl-border)}
+.filters input{flex:1;min-width:0;padding:6px 10px;font-size:12px;border:.5px solid var(--tl-border);border-radius:6px}
+.filters select{padding:6px 10px;font-size:12px;border:.5px solid var(--tl-border);border-radius:6px;background:#fff}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{position:sticky;top:0;z-index:10;background:var(--tl-bg-tertiary);color:var(--tl-text-secondary);font-size:13px;font-weight:500;padding:8px 10px;height:36px;line-height:20px;text-align:center;box-shadow:0 1px 0 0 var(--tl-border);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none}
+td{padding:8px 10px;font-size:13px;line-height:20px;text-align:center;vertical-align:middle;border-bottom:1px solid #F0F2F7;overflow:hidden;text-overflow:ellipsis}
+#historyTable{min-width:1120px}
+#historyTable th,#historyTable td{font-size:12px;white-space:nowrap}
+tbody tr.even td{background:#FAFBFC}
+tbody tr.row:hover td{background:var(--tl-bg-secondary)}
+.mono{font-family:"SF Mono",Menlo,Consolas,monospace}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:500;white-space:nowrap;line-height:16px}
+.b-draft{background:#FFF4D6;color:#8A6300}
+.b-confirmed{background:#E6F4EA;color:#1A6F2E}
+.b-receiving{background:var(--tl-primary-light);color:var(--tl-primary)}
+.b-done{background:#1A6F2E;color:#fff}
+.b-done-short{background:#FEE2E2;color:#991B1B}
+.acts{display:flex;gap:4px;justify-content:center}
+.act{padding:4px 10px;font-size:11px;font-weight:500;line-height:16px;border-radius:4px;cursor:pointer;white-space:nowrap;border:.5px solid transparent}
+.act:hover:not([aria-disabled=true]){filter:brightness(.96)}
+.act-pdf{background:var(--tl-primary);color:#fff}
+.act-recv{background:var(--tl-primary-light);color:var(--tl-primary);border-color:var(--tl-primary)}
+.act-edit{background:#FFF4D6;color:#8A6300;border-color:#F0D27A}
+.act-del{padding:4px 8px;background:#FEE2E2;color:#7a3030;border-color:#F0B5B5}
+.act[aria-disabled=true]{background:#F4F6FA;color:#9BA3B2;border-color:#DDE1EB;cursor:not-allowed}
+
+/* ── 입고체크 ── */
+#receiveOverlay .modal{max-width:1100px;position:relative}
+#receiveHead{cursor:move;user-select:none}
+#receiveHead .ttl{min-width:0;flex:1}
+.progress{font-size:13px;font-weight:600;color:var(--tl-primary);white-space:nowrap}
+.sum{display:flex;flex-wrap:wrap;align-items:center;min-height:40px;gap:6px 16px;padding:10px 18px;border-bottom:.5px solid var(--tl-border);font-size:12px;color:var(--tl-text-secondary)}
+.sum b{font-weight:600;color:var(--tl-text)}
+.sum .save{margin-left:auto;min-width:96px;text-align:right}
+.notice{display:flex;align-items:center;gap:12px;padding:10px 18px;background:var(--tl-warning-bg);color:#7A4B00;font-size:13px;border-bottom:.5px solid var(--tl-border)}
+.notice[hidden]{display:none}
+.notice span{flex:1}
+#receiveTable{min-width:900px}
+#receiveTable th{position:sticky}
+.grip{position:absolute;right:0;top:0;width:6px;height:100%;cursor:col-resize;background:transparent;z-index:10}
+.grip:hover,.grip.on{background:var(--tl-primary)}
+.group td{padding:7px 14px;background:#1A1D23;text-align:left;border:none}
+.group .chip{background:var(--tl-primary);color:#fff;padding:2px 8px;border-radius:3px;font-size:11px;font-weight:600}
+.group.compat .chip{background:#5A6070}
+.group .cnt{color:#B0B8CC;font-size:11px;margin-left:10px}
+.thumb{width:72px;height:72px;display:inline-flex;align-items:center;justify-content:center;background:#F4F6FA;border-radius:6px;color:#9BA3B2;font-size:28px;font-weight:300}
+.pname{font-weight:500}
+.pspec{font-size:11px;color:#6B7280}
+.in{width:100%;height:32px;border:1px solid var(--tl-border);border-radius:6px;padding:0 8px;font-size:13px;background:#fff;color:var(--tl-text);text-align:center}
+.in.qty{width:84px}
+.in:hover{border-color:var(--tl-border-strong)}
+.in:focus{outline:none;border-color:var(--tl-primary);box-shadow:0 0 0 2px var(--tl-primary-light)}
+.in.saving{background:var(--tl-bg-secondary);border-style:dashed;border-color:var(--tl-primary)}
+.in.ok{border-color:var(--tl-success)}
+.in.err{border-color:var(--tl-danger);background:var(--tl-danger-bg)}
+.in:disabled{background:var(--tl-bg-secondary);color:#9BA3B2;cursor:not-allowed}
+.dot{color:var(--tl-primary);font-size:8px;opacity:.4}
+.v{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;white-space:nowrap}
+.v-ok{background:#D1FAE5;color:#065F46}
+.v-short{background:#FEE2E2;color:#991B1B}
+.v-over{background:var(--tl-primary-light);color:var(--tl-primary)}
+.state{padding:64px 16px;text-align:center;color:var(--tl-text-secondary);font-size:13px;line-height:1.8}
+.state .btn{margin-top:12px}
+.sk{height:14px;border-radius:4px;background:var(--tl-bg-tertiary);display:inline-block;width:70%;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+#receiveFoot .btn-primary{min-width:196px}
+#printBtn{margin-right:auto}
+.mno{display:none}
+.c-no{color:var(--tl-text-secondary);font-weight:600}
+
+/* ── 확인창·토스트 ── */
+#confirmOverlay .modal{max-width:400px}
+#confirmBody{padding:18px;font-size:13px;line-height:1.7;white-space:pre-line}
+.toasts{position:fixed;top:16px;right:16px;z-index:10010;display:flex;flex-direction:column;gap:8px;max-width:calc(100vw - 32px);pointer-events:none}
+.toast{padding:12px 16px;border-radius:8px;font-size:13px;font-weight:500;color:#fff;min-width:240px;max-width:400px}
+.t-ok{background:#14734F}.t-err{background:var(--tl-danger)}.t-info{background:var(--tl-primary)}
+
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
+
+/* ── 체크리스트 A4 미리보기 ── */
+#printOverlay .modal{max-width:920px;height:92vh;max-height:92vh}
+#printScroll{background:var(--tl-bg-tertiary);padding:16px}
+#sheets{width:210mm;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.sheet{width:210mm;height:297mm;padding:10mm;background:#fff;border:1px solid var(--tl-border);display:flex;flex-direction:column;color:#1A1D23;overflow:hidden}
+.sh-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sh-top h3{font-size:18px;font-weight:700;white-space:nowrap}
+.sh-top span{font-size:12px;white-space:nowrap;color:#3A404B}
+.sh-ord{font-size:13px;font-weight:600;margin-top:2mm;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh-fill{display:flex;gap:8mm;font-size:12px;margin:4mm 0 3mm}
+.sh-fill i{display:inline-block;width:40mm;border-bottom:1px solid #1A1D23;height:14px;margin-left:2mm}
+.sh-hint{font-size:11px;color:#3A404B;margin-bottom:2mm}
+.sh-body{flex:1;min-height:0;overflow:hidden}
+.sh-foot{display:flex;justify-content:space-between;font-size:11px;color:#3A404B;padding-top:2mm}
+.sheet table{border:1px solid #6B7280}
+.sheet th,.sheet td{position:static;box-shadow:none;border:1px solid #9BA3B2;padding:2px 4px;font-size:11px;line-height:15px;height:auto;white-space:normal;background:#fff}
+.sheet th{background:#EAECF2;color:#1A1D23;font-weight:600;height:8mm}
+.sheet tr.it td{height:13mm}
+.sheet td b{font-size:13px}
+.sheet .nm{font-size:12px;font-weight:600}
+.sheet .sp{font-size:10px;color:#3A404B;overflow-wrap:anywhere}
+.sheet .ph{width:10.5mm;height:10.5mm;border-radius:3px;background:#F4F6FA;color:#6B7280;display:inline-flex;align-items:center;justify-content:center;font-size:15px}
+.sheet .box{display:inline-block;width:5mm;height:5mm;border:1.5px solid #1A1D23;vertical-align:middle}
+.sheet tr.gr td{background:#F4F6FA;text-align:left;font-weight:600;padding:3px 8px;height:7mm}
+.sheet tr.gr small{font-weight:400;margin-left:8px;font-size:11px}
+@page{size:A4 portrait;margin:0}
+@media print{
+  html,body{overflow:visible!important;background:#fff;height:auto}
+  body>*:not(#printOverlay){display:none!important}
+  #printOverlay{position:static!important;display:block!important;padding:0!important;background:none}
+  #printOverlay .modal{display:block;max-width:none!important;width:auto;height:auto!important;max-height:none!important;box-shadow:none;border-radius:0}
+  #printOverlay .modal-head,#printOverlay .modal-foot{display:none!important}
+  #printScroll{overflow:visible;padding:0;background:none}
+  #sheets{zoom:1!important;display:block;margin:0}
+  .sheet{border:none;break-after:page;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .sheet:last-child{break-after:auto}
+}
+
+/* ── 모바일: 입고체크를 카드형으로 ── */
+@media (max-width:768px){
+  .overlay{padding:12px}
+  .modal{max-height:92vh}
+  #receiveOverlay{padding:0}
+  #receiveOverlay .modal{max-height:100%;height:100%;border-radius:0}
+  #receiveHead{cursor:default;flex-wrap:wrap}
+  #receiveHead .ttl{flex-basis:calc(100% - 56px)}
+  #receiveHead .progress{order:3;flex-basis:100%}
+  .modal-head h2 small{display:block;margin-left:0;margin-top:2px}
+  .x{width:40px;height:40px}
+  .act,.act-del{min-height:40px}
+  .sum .save{margin-left:0;min-width:0;text-align:left}
+  .sum .save:empty{display:none}
+  .notice{flex-wrap:wrap}
+  #receiveTable{width:100%!important;min-width:0!important;display:block}
+  #receiveTable colgroup,#receiveTable thead{display:none}
+  #receiveTable tbody{display:block}
+  #receiveTable tr.group{display:block}
+  #receiveTable tr.group td{display:block}
+  #receiveTable tr.row{display:grid;grid-template-columns:72px 1fr 1fr 1fr;gap:8px;padding:12px 16px;border-bottom:1px solid var(--tl-border)}
+  #receiveTable tr.row td{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;border:none;background:none;min-width:0}
+  #receiveTable tr.row td[data-l]::before{content:attr(data-l);font-size:11px;color:var(--tl-text-secondary)}
+  #receiveTable tr.row td.c-photo{grid-row:1/3}
+  #receiveTable tr.row td.c-name{grid-column:2/5}
+  #receiveTable tr.row td.c-note{grid-column:1/5;align-items:stretch}
+  #receiveTable tr.even{background:#FAFBFC}
+  .in,.in.qty{height:40px;width:100%;font-size:16px}
+  .toasts{top:auto;bottom:132px;left:16px}
+  .toast{min-width:0;max-width:none}
+  #receiveFoot{flex-wrap:wrap}
+  #printBtn{flex:1 0 100%}
+  .mno{display:inline}
+  #receiveTable tr.row td.c-no{display:none}
+  #printOverlay{padding:0}
+  #printOverlay .modal{height:100%;max-height:100%;border-radius:0}
+  #printFoot .btn{height:44px}
+  #receiveFoot .btn{height:44px}
+  #receiveFoot .btn-primary{flex:1;min-width:0}
+}
+</style>
+</head>
+<body>
+
+<div class="mockbar">
+  <strong>입고체크 목업</strong><span class="tag">예시 데이터 · 실제 DB 미연결</span>
+  <label>상황
+    <select id="scenario">
+      <option value="normal">정상</option>
+      <option value="fail">저장 실패</option>
+      <option value="partial">일괄 채우기 일부 실패</option>
+      <option value="stale">다른 PC가 발주를 수정함</option>
+      <option value="race">수정·삭제 직전 다른 PC가 입고 입력</option>
+      <option value="loading">불러오는 중</option>
+      <option value="loaderr">불러오기 실패</option>
+      <option value="empty">품목 없음</option>
+    </select>
+  </label>
+  <button class="btn btn-secondary" id="openHistory">발주이력 열기</button>
+  <button class="btn btn-secondary" id="resetBtn">예시 데이터 초기화</button>
+</div>
+
+<div class="page">
+  <h1>확인 방법</h1>
+  <p>발주이력에서 확정 발주의 <b>입고체크</b>를 누릅니다. 상황은 모달을 닫고 위 목록에서 바꾼 뒤 다시 열어 확인합니다.</p>
+  <ul>
+    <li>입고수량·비고는 칸을 벗어나거나 Enter를 누르면 저장됩니다. ESC는 입력을 되돌립니다.</li>
+    <li>추가로 들어온 수량은 <b>+40</b>처럼 입력하면 기존 수량에 더해집니다. 그냥 40을 입력하면 합계가 40으로 바뀝니다.</li>
+    <li><b>체크리스트 출력</b>의 번호와 순서는 화면과 같습니다. 이미 입고된 발주는 기존 입고·남은 수량이 함께 인쇄됩니다.</li>
+    <li>칸을 비우면 “아직 체크 안 함”, 0은 “한 개도 안 들어옴”입니다.</li>
+    <li>전 품목을 입력하면 입고완료가 되고, 부족한 품목이 있으면 “입고완료 · 부족 2종”처럼 함께 표시됩니다.</li>
+    <li>입고 기록이 하나라도 있으면 수정·삭제가 잠기고, 수량과 비고를 모두 비우면 풀립니다.</li>
+    <li>브라우저 폭을 줄이면 입고체크가 카드형으로 바뀝니다.</li>
+  </ul>
+</div>
+
+<!-- 발주이력 -->
+<div class="overlay" id="historyOverlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="hTitle">
+    <div class="modal-head"><h2 id="hTitle">발주이력 <small id="hCount"></small></h2><button class="x" data-close="history" aria-label="발주이력 닫기">✕</button></div>
+    <div class="filters">
+      <input id="hSearch" placeholder="발주번호 검색..." autocomplete="off" aria-label="발주번호 검색">
+      <select id="hFilter" aria-label="상태 필터"><option>전체</option><option>작성중</option><option>확정</option></select>
+    </div>
+    <div class="scroll">
+      <table id="historyTable">
+        <colgroup><col style="width:130px"><col><col style="width:120px"><col style="width:160px"><col style="width:140px"><col style="width:130px"><col style="width:280px"></colgroup>
+        <thead><tr><th>발주번호</th><th>발주명</th><th>날짜</th><th>상태</th><th>항목</th><th>합계</th><th>액션</th></tr></thead>
+        <tbody id="hBody"></tbody>
+      </table>
+    </div>
+    <div class="modal-foot"><button class="btn btn-secondary" data-close="history">닫기</button></div>
+  </div>
+</div>
+
+<!-- 입고체크 -->
+<div class="overlay" id="receiveOverlay" hidden>
+  <div class="modal" id="receiveModal" role="dialog" aria-modal="true" aria-labelledby="rTitle">
+    <div class="modal-head" id="receiveHead">
+      <div class="ttl"><h2 id="rTitle"></h2></div>
+      <span class="progress num" id="rProgress" aria-live="polite"></span>
+      <button class="x" data-close="receive" aria-label="입고체크 닫기">✕</button>
+    </div>
+    <div class="notice" id="rNotice" role="alert" hidden><span>다른 화면에서 이 발주가 변경되어 저장하지 못했습니다. 최신 내용을 불러온 뒤 다시 입력해 주세요.</span><button class="btn btn-secondary" id="rReload">새로고침</button></div>
+    <div class="sum num" id="rSum"></div>
+    <div class="scroll" id="rScroll"></div>
+    <div class="modal-foot" id="receiveFoot">
+      <button class="btn btn-secondary" id="printBtn">체크리스트 출력</button>
+      <button class="btn btn-primary" id="fillBtn">전체 정상입고로 채우기</button>
+      <button class="btn btn-secondary" data-close="receive">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 체크리스트 미리보기 -->
+<div class="overlay" id="printOverlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pTitle">
+    <div class="modal-head"><h2 id="pTitle">체크리스트 미리보기 <small id="pCount"></small></h2><button class="x" data-close="print" aria-label="미리보기 닫기">✕</button></div>
+    <div class="scroll" id="printScroll"><div id="sheets"></div></div>
+    <div class="modal-foot" id="printFoot"><button class="btn btn-primary" id="doPrint">인쇄</button><button class="btn btn-secondary" data-close="print">닫기</button></div>
+  </div>
+</div>
+
+<!-- 확인창 -->
+<div class="overlay" id="confirmOverlay" hidden>
+  <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="cTitle" aria-describedby="confirmBody">
+    <div class="modal-head"><h2 id="cTitle"></h2></div>
+    <div id="confirmBody"></div>
+    <div class="modal-foot"><button class="btn btn-secondary" id="cNo">취소</button><button class="btn" id="cYes"></button></div>
+  </div>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+/* ── 예시 데이터 (실데이터 아님) ── */
+const G = ['2HP-900W','4HP-1,500W','5HP-2,200W','8HP-4,000W','유무선','충전','금속절단기','기타','공용부품','공용/호환'];
+const raw = [
+  ['2HP-900W','니쁠 - 4WAY','1/4인치',100],['2HP-900W','메인보드','900W용',50],['2HP-900W','모터 SET','',30],
+  ['2HP-900W','밸브 플레이트','',20],['2HP-900W','스위치','',100],['2HP-900W','피스톤 링','47mm',200],
+  ['4HP-1,500W','메인보드','1500W용',50],['4HP-1,500W','모터 SET','',30],['4HP-1,500W','실린더','',40],
+  ['4HP-1,500W','커넥팅 로드','',60],['5HP-2,200W','메인보드','2200W용',30],['5HP-2,200W','팬 블레이드','',50],
+  ['5HP-2,200W','밸브 플레이트','',40],['8HP-4,000W','메인보드','4000W용',20],['8HP-4,000W','모터 SET','',10],
+  ['유무선','배터리 커넥터','',100],['유무선','충전 단자','',100],['공용부품','압력 게이지','40mm',150],
+  ['공용부품','안전밸브','',150],['공용부품','방진 고무','',200],['공용/호환','체크밸브','여러 기종에 함께 쓰는 긴 이름의 체크밸브 조립품',70],['공용/호환','흡기 필터','',80]
+];
+const mk = (n, f) => Array.from({length:n}, (_, i) => { const b = raw[i % raw.length], k = Math.floor(i / raw.length); return k ? [b[0], b[1] + ' ' + (k + 1), b[2], b[3]] : b; }).map((r, i) => ({id:'i'+i, group:r[0], name:r[1], spec:r[2], quantity:r[3], price:10000, received_qty:null, receive_note:null, ...(f ? f(i, r) : {})}));
+function seed(){
+  return [
+    {id:'o1', no:null, name:'11월 추가 발주', date:'11.24 작성', status:'draft', items:mk(6)},
+    {id:'o2', no:'20261008-001', name:'2026_10_8', date:'2026.11.25', status:'confirmed',
+      items:mk(22, (i, r) => i === 3 || i === 10 ? {} : {received_qty: i === 1 ? 45 : i === 2 ? 32 : r[3], receive_note: i === 2 ? '2개 불량' : null})},
+    {id:'o3', no:'20260901-001', name:'9월 정기발주', date:'2026.09.01', status:'confirmed', items:mk(10)},
+    {id:'o4', no:'20260623-001', name:'6월 정기발주', date:'2026.07.06', status:'confirmed', items:mk(53, (i, r) => ({received_qty: i === 4 || i === 9 ? r[3] - 5 : r[3]}))},
+    {id:'o5', no:'20260401-001', name:'4월 정기발주', date:'2026.04.01', status:'confirmed', items:mk(8, (i, r) => ({received_qty:r[3]}))}
+  ];
+}
+let orders = seed(), cur = null, seq = {}, pending = 0, busyFill = false, closing = false, opening = false, modalSeq = 0;
+const $ = id => document.getElementById(id);
+const scen = () => $('scenario').value;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = n => Number(n).toLocaleString('ko-KR');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const hasRec = o => o.items.some(i => i.received_qty !== null || (i.receive_note || '').trim() !== '');
+const checked = o => o.items.filter(i => i.received_qty !== null).length;
+const recvStatus = o => { if (o.status === 'draft') return 'draft'; const c = checked(o); return c === 0 ? 'confirmed' : c === o.items.length ? 'done' : 'receiving'; };
+const LABEL = {draft:'작성중', confirmed:'확정', receiving:'입고중', done:'입고완료'};
+const shortCount = o => o.items.filter(i => i.received_qty !== null && i.received_qty < i.quantity).length;
+const badge = o => { const s = recvStatus(o), n = s === 'done' ? shortCount(o) : 0; return `<span class="badge num b-${n ? 'done-short' : s}">${LABEL[s]}${n ? ` · 부족 ${n}종` : ''}</span>`; };
+
+function toast(msg, t = 'ok'){ const d = document.createElement('div'); d.className = 'toast t-' + t; d.textContent = msg; $('toasts').append(d); setTimeout(() => d.remove(), t === 'ok' ? 2000 : 3500); }
+
+/* ── 모달 스택: ESC·바깥 클릭은 맨 위 모달만 ── */
+const stack = [];
+const FOCUS = 'button:not(:disabled),input:not(:disabled),select:not(:disabled)';
+function show(name){ if (stack.some(s => s.name === name)) return; const el = $(name + 'Overlay'); stack.push({name, back:document.activeElement}); el.hidden = false; document.body.style.overflow = 'hidden'; const f = el.querySelector(name === 'receive' ? '.x' : FOCUS); if (f) f.focus(); }
+function hide(name){ const i = stack.findIndex(s => s.name === name); if (i < 0) return; const [s] = stack.splice(i, 1); $(name + 'Overlay').hidden = true; if (!stack.length) document.body.style.overflow = ''; if (s.back && s.back.isConnected) s.back.focus(); else { const t = stack.at(-1); const f = t && $(t.name + 'Overlay').querySelector(FOCUS); if (f) f.focus(); } }
+async function requestClose(name){
+  if (name === 'receive'){
+    if (document.activeElement && document.activeElement.matches('#receiveOverlay .in')) document.activeElement.blur();
+    if (closing) return; closing = true;
+    while (busyFill || pending) await wait(50);  // 저장이 끝난 뒤 자동으로 닫는다
+    closing = false;
+    if (!stack.length || stack.at(-1).name !== 'receive') return;
+    if (document.querySelector('#receiveOverlay .in.err') && !(await ask('저장되지 않은 입력', '저장하지 못한 값이 있습니다.\n닫으면 이 값은 사라집니다.', '저장 없이 닫기', 'danger'))) return;
+    const id = cur && cur.id; modalSeq++; cur = null; hide('receive'); renderHistory();
+    const b = document.querySelector(`[data-act="recv"][data-id="${id}"]`); if (b) b.focus();
+  } else if (name === 'confirm') $('cNo').click();
+  else hide(name);
+}
+document.addEventListener('keydown', e => {
+  const top = stack.at(-1); if (!top) return;
+  if (e.key === 'Escape'){ if (e.isComposing) return; e.preventDefault(); requestClose(top.name); }
+  if (e.key === 'Tab'){ const f = [...$(top.name + 'Overlay').querySelectorAll(FOCUS)].filter(x => x.offsetParent); if (!f.length) return; if (e.shiftKey && document.activeElement === f[0]){ e.preventDefault(); f.at(-1).focus(); } else if (!e.shiftKey && document.activeElement === f.at(-1)){ e.preventDefault(); f[0].focus(); } }
+});
+document.querySelectorAll('.overlay').forEach(ov => { let down = false; ov.addEventListener('mousedown', e => { down = e.target === ov; }); ov.addEventListener('click', e => { if (down && e.target === ov) requestClose(ov.id.replace('Overlay', '')); }); });
+document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) requestClose(c.dataset.close); });
+
+let askResolve = null;
+function ask(title, body, yes, kind = 'primary'){ if (askResolve) return Promise.resolve(false); $('cTitle').textContent = title; $('confirmBody').textContent = body; $('cYes').textContent = yes; $('cYes').className = 'btn btn-' + kind; show('confirm'); $('cNo').focus(); return new Promise(r => askResolve = r); }
+const answer = v => { hide('confirm'); const r = askResolve; askResolve = null; if (r) r(v); };
+$('cNo').onclick = () => answer(false); $('cYes').onclick = () => answer(true);
+
+/* ── 발주이력 ── */
+function renderHistory(){
+  const q = $('hSearch').value.trim().toLowerCase(), f = $('hFilter').value;
+  const list = orders.filter(o => (f === '전체' || (f === '작성중') === (o.status === 'draft')) && (!q || (o.no || '').toLowerCase().includes(q)));
+  const c = k => orders.filter(o => recvStatus(o) === k).length;
+  $('hCount').textContent = `총 ${orders.length}건 · 작성중 ${c('draft')} / 확정 ${c('confirmed')} / 입고중 ${c('receiving')} / 입고완료 ${c('done')}`;
+  $('hBody').innerHTML = list.map((o, i) => {
+    const lock = hasRec(o), qty = o.items.reduce((a, x) => a + x.quantity, 0), amt = o.items.reduce((a, x) => a + x.quantity * x.price, 0);
+    const why = '입고 기록이 있어 수정·삭제할 수 없습니다';
+    const acts = o.status === 'draft'
+      ? `<button class="act act-edit" data-act="etc" data-id="${o.id}">📥 불러오기</button><button class="act act-del" data-act="del" data-id="${o.id}" aria-label="작성중 발주 삭제" style="background:#fff;color:#6B7280;border-color:#DDE1EB">🗑</button>`
+      : `<button class="act act-pdf" data-act="etc" data-id="${o.id}">📄 PDF</button><button class="act act-recv" data-act="recv" data-id="${o.id}">📦 입고체크</button><button class="act act-edit" data-act="edit" data-id="${o.id}" aria-disabled="${lock}" title="${lock ? why : '이 확정 발주를 수정 (작성중으로 되돌림)'}">✏️ 수정</button><button class="act act-del" data-act="del" data-id="${o.id}" aria-label="확정 발주 삭제" aria-disabled="${lock}" title="${lock ? why : '확정 발주 삭제 (주의)'}">🗑</button>`;
+    return `<tr class="row ${i % 2 ? 'even' : ''}"><td class="mono">${o.no ? esc(o.no) : '<span class="dot">●</span>'}</td><td>${esc(o.name)}</td><td>${o.date}</td><td>${badge(o)}</td><td class="num">${o.items.length}종 / ${fmt(qty)}개</td><td class="num" style="color:#185FA5;font-weight:600">${fmt(amt)}원</td><td><div class="acts">${acts}</div></td></tr>`;
+  }).join('') || '<tr><td colspan="7" class="state">발주 내역이 없습니다</td></tr>';
+}
+$('hSearch').oninput = renderHistory; $('hFilter').onchange = renderHistory;
+$('openHistory').onclick = () => { renderHistory(); show('history'); };
+$('resetBtn').onclick = () => { orders = seed(); renderHistory(); toast('예시 데이터를 초기화했습니다', 'info'); };
+$('hBody').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const o = orders.find(x => x.id === b.dataset.id), act = b.dataset.act;
+  if (b.getAttribute('aria-disabled') === 'true'){ toast('입고 기록이 있어 수정·삭제할 수 없습니다. 수량과 비고를 모두 비우면 가능합니다.', 'info'); return; }
+  if (act === 'recv') return openReceive(o);
+  if (act === 'etc') return toast('기존 기능이라 목업에서는 동작하지 않습니다', 'info');
+  if (act === 'edit' && await ask('확정 발주 수정', '작성중 상태로 되돌립니다.\n편집 후 [발주확정]을 다시 눌러야 확정됩니다.', '수정하기')){ if (raceHit(o)) return; o.status = 'draft'; o.date = '11.25 작성'; renderHistory(); toast('작성중으로 되돌렸습니다'); }
+  if (act === 'del' && await ask('영구 삭제', `발주명: ${o.name}\n이 발주는 복구할 수 없습니다. 정말 삭제하시겠습니까?`, '삭제', 'danger')){ if (raceHit(o)) return; orders = orders.filter(x => x !== o); renderHistory(); toast('삭제했습니다'); }
+});
+function raceHit(o){ if (scen() !== 'race' || o.status === 'draft') return false; o.items[0].received_qty = o.items[0].quantity; renderHistory(); toast('방금 다른 화면에서 입고 기록이 등록되어 처리하지 않았습니다.', 'err'); return true; }
+
+/* ── 입고체크 ── */
+const WKEY = 'receive-mock-col-widths-2', DEFW = [52, 96, 230, 96, 120, 140, 252];
+let widths = (() => { try { const v = JSON.parse(localStorage.getItem(WKEY)); return Array.isArray(v) && v.length === 7 && v.every(n => n >= 40) ? v : DEFW.slice(); } catch { return DEFW.slice(); } })();
+const sorted = o => [...o.items].sort((a, b) => G.indexOf(a.group) - G.indexOf(b.group) || a.name.localeCompare(b.name, 'ko-KR'));
+function diff(it){ if (it.received_qty === null) return '<span class="dot" title="미입력">●</span>'; const d = it.received_qty - it.quantity; return d === 0 ? '<span class="v v-ok">✓ 일치</span>' : d < 0 ? `<span class="v v-short num">${fmt(d)} 부족</span>` : `<span class="v v-over num">+${fmt(d)} 초과</span>`; }
+async function openReceive(o){
+  cur = o; seq = {}; const my = ++modalSeq; $('rNotice').hidden = true;
+  const m = $('receiveModal'); m.style.position = ''; m.style.left = m.style.top = m.style.margin = m.style.width = '';
+  $('rTitle').textContent = `입고체크 — ${o.no} / ${o.name}`;
+  show('receive'); await loadReceive(my);
+}
+async function loadReceive(my){
+  const s = scen(); $('fillBtn').disabled = $('printBtn').disabled = true; $('rProgress').textContent = ''; $('rSum').innerHTML = '<span>불러오는 중...</span>';
+  $('rScroll').innerHTML = `<div class="state" aria-busy="true">${'<div><span class="sk"></span></div>'.repeat(5)}불러오는 중...</div>`;
+  if (s === 'loading') return;
+  await wait(350); if (my !== modalSeq || !cur) return;
+  if (s === 'loaderr'){ $('rSum').innerHTML = ''; $('rScroll').innerHTML = '<div class="state">품목을 불러오지 못했습니다.<br>네트워크를 확인한 뒤 다시 시도해 주세요.<br><button class="btn btn-secondary" id="retry">다시 시도</button></div>'; $('retry').onclick = () => { $('scenario').value = 'normal'; loadReceive(my); }; return; }
+  if (s === 'empty'){ $('rSum').innerHTML = ''; $('rProgress').textContent = '0종'; $('rScroll').innerHTML = '<div class="state">이 발주에 등록된 품목이 없습니다.</div>'; return; }
+  renderReceive();
+}
+function renderReceive(){
+  let html = '', n = 0; const list = sorted(cur);
+  [...new Set(list.map(i => i.group))].forEach(g => {
+    const its = list.filter(i => i.group === g);
+    html += `<tr class="group ${g === '공용/호환' ? 'compat' : ''}"><td colspan="7"><span class="chip">${esc(g)}</span><span class="cnt num">${its.length}종 · ${fmt(its.reduce((a, x) => a + x.quantity, 0))}개</span></td></tr>`;
+    its.forEach(it => { html += `<tr class="row ${n++ % 2 ? 'even' : ''}" data-item="${it.id}"><td class="c-no num">${n}</td><td class="c-photo"><span class="thumb" aria-hidden="true">${esc(it.name[0])}</span></td><td class="c-name"><div class="pname"><span class="mno num">${n}. </span>${esc(it.name)}</div>${it.spec ? `<div class="pspec">${esc(it.spec)}</div>` : ''}</td><td class="num" data-l="발주수량">${fmt(it.quantity)}</td><td data-l="입고수량"><input class="in qty num" data-f="received_qty" inputmode="tel" autocomplete="off" aria-label="${esc(it.name)} 입고수량" value="${it.received_qty ?? ''}"></td><td class="c-diff" data-l="차이">${diff(it)}</td><td class="c-note" data-l="비고"><input class="in" data-f="receive_note" autocomplete="off" maxlength="200" aria-label="${esc(it.name)} 비고" value="${esc(it.receive_note)}"></td></tr>`; });
+  });
+  $('rScroll').innerHTML = `<table id="receiveTable"><colgroup>${widths.map(w => `<col style="width:${w}px">`).join('')}</colgroup><thead><tr>${['No','사진','부품명','발주수량','입고수량','차이','비고'].map((h, i) => `<th>${h}<span class="grip" data-col="${i}"></span></th>`).join('')}</tr></thead><tbody>${html}</tbody></table>`;
+  updateSummary();
+}
+function updateSummary(){
+  const c = checked(cur), N = cur.items.length, sh = shortCount(cur), ov = cur.items.filter(i => i.received_qty !== null && i.received_qty > i.quantity).length;
+  $('rProgress').textContent = `${N}종 중 ${c}종 체크`;
+  $('rSum').innerHTML = `<span>상태 ${badge(cur)}</span><span>미입력 <b>${N - c}종</b></span><span>부족 <b style="color:#991B1B">${sh}종</b></span><span>초과 <b style="color:#185FA5">${ov}종</b></span><span class="save" aria-live="polite">${pending ? '저장 중...' : ''}</span>`;
+  $('printBtn').disabled = busyFill || !$('rNotice').hidden;
+  $('fillBtn').disabled = busyFill || c === N || !$('rNotice').hidden;
+}
+const itemOf = el => cur && cur.items.find(i => i.id === el.closest('tr').dataset.item);
+const shown = (it, f) => it[f] === null || it[f] === undefined ? '' : String(it[f]);
+const clean = v => { const t = v.replace(/＋/g, '+').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 65248)).trim(); if (t === '' && v !== '') return v; return /^\+?[1-9]\d{0,2}(,\d{3})+$/.test(t) ? t.replace(/,/g, '') : t; };
+const validQty = v => v === '' || /^\+?\d{1,9}$/.test(v);
+const parse = (f, v, it) => f === 'received_qty' ? (v === '' ? null : v[0] === '+' ? (it.received_qty || 0) + parseInt(v.slice(1), 10) : parseInt(v, 10)) : (v.trim() === '' ? null : v.trim());
+async function save(el){
+  const it = itemOf(el); if (!it || el.disabled) return;
+  const f = el.dataset.f;
+  if (f === 'received_qty'){
+    const c = clean(el.value);
+    const over = validQty(c) && parse(f, c, it) > 999999;
+    if (!validQty(c) || over){  // 값을 고치거나 되돌리지 않고 원문 그대로 두고 거부
+      const why = over ? '999,999개까지 입력할 수 있습니다' : '0 이상의 숫자 또는 +숫자만 입력할 수 있습니다';
+      el.classList.remove('ok'); el.classList.add('err'); el.title = why; el.setAttribute('aria-invalid', 'true');
+      el.closest('tr').querySelector('.c-diff').innerHTML = `<span class="v v-short">${over ? '한도 초과' : '형식 오류'}</span>`;
+      toast(`저장하지 않음: ${it.name}. ${why}.`, 'err'); return;
+    }
+    el.value = c; el.removeAttribute('aria-invalid');
+  }
+  const plus = f === 'received_qty' && /^\+\d{1,9}$/.test(el.value), prev = it[f], val = parse(f, el.value, it);
+  if (val === it[f] && !el.classList.contains('err')){ el.value = shown(it, f); if (f === 'received_qty') el.closest('tr').querySelector('.c-diff').innerHTML = diff(it); return; }
+  const k = it.id + f, my = seq[k] = (seq[k] || 0) + 1, s = scen();
+  el.classList.remove('err', 'ok'); el.classList.add('saving'); el.readOnly = true; pending++; updateSummary();
+  await wait(450); pending--;
+  el.readOnly = false; el.classList.remove('saving');
+  if (seq[k] !== my || !cur) return;
+  // 실패하면 합산된 '합계'를 칸에 남긴다: 재시도해도 두 번 더해지지 않음
+  if (s === 'fail' || s === 'stale') el.value = val === null ? '' : String(val);
+  if (s === 'fail'){ el.classList.add('err'); el.title = '저장 실패: 다시 Enter를 누르면 재시도합니다'; updateSummary(); toast(`저장 실패: ${it.name}. 칸에서 Enter를 누르면 다시 시도합니다.`, 'err'); return; }
+  if (s === 'stale'){ el.classList.add('err'); $('rNotice').hidden = false; document.querySelectorAll('#receiveTable .in').forEach(x => x.disabled = true); updateSummary(); return; }
+  it[f] = val; el.value = shown(it, f); el.title = ''; el.classList.add('ok'); setTimeout(() => el.classList.remove('ok'), 1500);
+  el.closest('tr').querySelector('.c-diff').innerHTML = diff(it); updateSummary(); toast(plus ? `저장 완료: ${fmt(prev || 0)} + ${fmt(val - (prev || 0))} = ${fmt(val)}` : '저장 완료');
+}
+$('rScroll').addEventListener('input', e => { const el = e.target; if (el.dataset.f !== 'received_qty' || e.isComposing) return;
+  const it = itemOf(el), v = clean(el.value);  // 칸의 값은 바꾸지 않고 미리보기만
+  if (/^\+\d{1,9}$/.test(v)) el.closest('tr').querySelector('.c-diff').innerHTML = `<span class="v v-over num">${fmt(it.received_qty || 0)} + ${fmt(v.slice(1))} = ${fmt(parse('received_qty', v, it))}</span>`;
+  else el.closest('tr').querySelector('.c-diff').innerHTML = diff(it); });
+$('rScroll').addEventListener('focusin', e => { if (e.target.matches('.in.qty')) e.target.select(); });
+$('rScroll').addEventListener('focusout', e => { if (e.target.matches('.in')) save(e.target); });
+$('rScroll').addEventListener('keydown', e => {
+  const el = e.target; if (!el.matches('.in') || e.isComposing) return;
+  if (e.key === 'Enter'){ e.preventDefault(); const all = [...document.querySelectorAll(`#receiveTable .in[data-f="${el.dataset.f}"]`)], nx = all[all.indexOf(el) + 1]; if (nx) nx.focus(); else el.blur(); }
+  if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); if (el.readOnly) return; const it = itemOf(el); el.value = shown(it, el.dataset.f); el.classList.remove('err'); el.title = ''; el.removeAttribute('aria-invalid'); el.closest('tr').querySelector('.c-diff').innerHTML = diff(it); el.blur(); }
+});
+function blockUnsaved(what){
+  const bad = document.querySelectorAll('#receiveOverlay .in.err'); if (!bad.length) return false;
+  toast(`저장되지 않은 값이 ${bad.length}개 있어 ${what} 수 없습니다. 빨간 칸을 먼저 저장하거나 ESC로 되돌려 주세요.`, 'err');
+  bad[0].scrollIntoView({block:'center'}); bad[0].focus(); return true;
+}
+$('rReload').onclick = () => { $('rNotice').hidden = true; $('scenario').value = 'normal'; loadReceive(modalSeq); };
+$('fillBtn').onclick = async () => {
+  if (opening) return; opening = true; const before = cur; while (pending) await wait(50); opening = false; if (!cur || cur !== before || closing || stack.at(-1).name !== 'receive' || blockUnsaved('일괄로 채울')) return;
+  const empt = cur.items.filter(i => i.received_qty === null), N = empt.length, o = cur;
+  if (!await ask('전체 정상입고로 채우기', `비어 있는 ${N}종의 입고수량을 발주수량으로 채웁니다.\n이미 입력한 ${o.items.length - N}종과 비고는 그대로 둡니다.`, '채우기') || cur !== o) return;
+  busyFill = true; $('fillBtn').textContent = '저장 중...'; updateSummary(); document.querySelectorAll('#receiveTable .in').forEach(x => x.disabled = true);
+  await wait(800); const s = scen(); let bad = 0;
+  if (s === 'stale') $('rNotice').hidden = false;
+  else empt.forEach((it, i) => { if (it.received_qty !== null) return; if (s === 'fail' || (s === 'partial' && i === 0)) bad++; else it.received_qty = it.quantity; });
+  busyFill = false; $('fillBtn').textContent = '전체 정상입고로 채우기';
+  const top = $('rScroll').scrollTop; renderReceive(); $('rScroll').scrollTop = top;
+  if (s === 'stale'){ document.querySelectorAll('#receiveTable .in').forEach(x => x.disabled = true); return; }
+  if (bad) toast(`${N - bad}종 저장, ${bad}종 실패. 실패한 품목은 빈칸으로 남아 있습니다.`, 'err'); else toast(`${N}종 저장 완료`);
+};
+
+/* ── 체크리스트 A4 (화면과 같은 번호·순서) ── */
+function buildSheets(o){
+  const again = o.items.some(i => i.received_qty !== null), list = sorted(o), box = $('sheets');
+  const cols = again ? [['No','8mm'],['사진','14mm'],['부품명 / 규격','auto'],['발주','15mm'],['기존 입고','16mm'],['남은 수량','16mm'],['확인','11mm'],['이번 입고','20mm'],['비고(불량 등)','40mm']]
+                     : [['No','8mm'],['사진','14mm'],['부품명 / 규격','auto'],['발주수량','18mm'],['확인','13mm'],['입고수량','26mm'],['비고(불량 등)','52mm']];
+  const t = new Date(), today = `${t.getFullYear()}년 ${t.getMonth() + 1}월 ${t.getDate()}일`;
+  box.style.zoom = 1; box.innerHTML = ''; const pages = [];
+  const newPage = () => { const d = document.createElement('div'); d.className = 'sheet'; d.innerHTML = `<div class="sh-top"><h3>입고 체크리스트</h3><span class="num">출력일 ${today}</span></div><div class="sh-ord num">${esc(o.no)} / ${esc(o.name)}</div><div class="sh-fill"><span>입고일<i></i></span><span>확인자<i></i></span></div>${again ? '<div class="sh-hint">이번에 들어온 수량만 적고, 화면에는 앞에 +를 붙여 입력합니다. 예) +40</div>' : ''}<div class="sh-body"><table><colgroup>${cols.map(c => `<col style="width:${c[1]}">`).join('')}</colgroup><thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody></tbody></table></div><div class="sh-foot num"><span>총 ${list.length}종 · ${fmt(list.reduce((a, x) => a + x.quantity, 0))}개</span><span class="pg"></span></div>`; box.append(d); pages.push(d); return d; };
+  let pg = newPage(), g = null, n = 0;
+  const full = () => pg.querySelector('table').getBoundingClientRect().bottom > pg.querySelector('.sh-body').getBoundingClientRect().bottom;
+  const head = (grp, cont) => { const its = list.filter(i => i.group === grp), tr = document.createElement('tr'); tr.className = 'gr'; tr.innerHTML = `<td colspan="${cols.length}">${esc(grp)}${cont ? ' (계속)' : ''}<small class="num">${its.length}종 · ${fmt(its.reduce((a, x) => a + x.quantity, 0))}개</small></td>`; pg.querySelector('tbody').append(tr); return tr; };
+  list.forEach(it => {
+    n++; const nw = it.group !== g, h = nw ? head(it.group, false) : null; g = it.group;
+    const tr = document.createElement('tr'); tr.className = 'it'; tr.dataset.no = n; tr.dataset.id = it.id;
+    const base = `<td class="num">${n}</td><td><span class="ph">${esc(it.name[0])}</span></td><td><div class="nm">${esc(it.name)}</div>${it.spec ? `<div class="sp">${esc(it.spec)}</div>` : ''}</td><td class="num"><b>${fmt(it.quantity)}</b></td>`;
+    tr.innerHTML = base + (again ? `<td class="num">${it.received_qty === null ? '<span class="dot">●</span>' : fmt(it.received_qty)}</td><td class="num"><b>${fmt(Math.max(0, it.quantity - (it.received_qty || 0)))}</b></td>` : '') + `<td><span class="box"></span></td><td></td><td class="sp">${esc(it.receive_note)}</td>`;
+    pg.querySelector('tbody').append(tr);
+    if (full()){ tr.remove(); if (h) h.remove(); pg = newPage(); head(it.group, !nw); pg.querySelector('tbody').append(tr); }
+  });
+  pages.forEach((p, i) => p.querySelector('.pg').textContent = `${i + 1} / ${pages.length}쪽`);
+  $('pCount').textContent = `${o.no} · ${list.length}종 · A4 ${pages.length}장`;
+}
+function fitSheets(){ const b = $('sheets'); if ($('printOverlay').hidden) return; b.style.zoom = Math.min(1, ($('printScroll').clientWidth - 32) / 794); }
+$('printBtn').onclick = async () => { if (opening) return; opening = true; const o = cur; while (pending) await wait(50); opening = false; if (!cur || cur !== o || closing || stack.at(-1).name !== 'receive' || blockUnsaved('출력할')) return; show('print'); buildSheets(o); fitSheets(); $('printScroll').scrollTop = 0; $('doPrint').focus(); };
+$('doPrint').onclick = () => window.print();
+addEventListener('resize', fitSheets);
+
+/* 컬럼 폭 조절 + 모달 이동 */
+$('rScroll').addEventListener('mousedown', e => {
+  const g = e.target.closest('.grip'); if (!g) return; e.preventDefault();
+  const i = +g.dataset.col, cols = document.querySelectorAll('#receiveTable col'), th = g.parentElement, x = e.clientX, w = th.offsetWidth; g.classList.add('on');
+  document.querySelectorAll('#receiveTable th').forEach((t, n) => { widths[n] = t.offsetWidth; cols[n].style.width = widths[n] + 'px'; });
+  const tb = $('receiveTable'), tot = widths.reduce((a, b) => a + b, 0);
+  const mv = ev => { widths[i] = Math.max(40, w + ev.clientX - x); cols[i].style.width = widths[i] + 'px'; tb.style.width = Math.max(tot - w + widths[i], 300) + 'px'; tb.style.minWidth = '0'; };
+  const up = () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); g.classList.remove('on'); try { localStorage.setItem(WKEY, JSON.stringify(widths)); } catch {} };
+  document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
+});
+$('receiveHead').addEventListener('mousedown', e => {
+  if (e.target.closest('button') || innerWidth <= 768) return; const m = $('receiveModal'), r = m.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top; e.preventDefault();
+  m.style.width = r.width + 'px'; m.style.position = 'fixed'; m.style.left = r.left + 'px'; m.style.top = r.top + 'px';
+  const mv = ev => { m.style.left = Math.min(innerWidth - 120, Math.max(120 - r.width, ev.clientX - dx)) + 'px'; m.style.top = Math.min(innerHeight - 48, Math.max(0, ev.clientY - dy)) + 'px'; };
+  const up = () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); };
+  document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
+});
+addEventListener('resize', () => { const m = $('receiveModal'); m.style.position = m.style.left = m.style.top = m.style.width = ''; });
+renderHistory(); show('history');
+</script>
+</body>
+</html>
