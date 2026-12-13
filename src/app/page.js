@@ -3722,6 +3722,8 @@ function PartsOrderTable({ parts, onPhotoClick, onAdd }) {
   const ALL_COLS = [
     { key:'image_url',     label:'사진',         w:80  },
     { key:'name_spec',     label:'부품스펙',     w:220 },
+    { key:'diagram_url',   label:'분해도',       w:80  },
+    { key:'diagram_no',    label:'분해도 No.',   w:100 },
     { key:'big_category',  label:'대분류',       w:110 },
     { key:'category',      label:'모델명(한국)', w:120 },
     { key:'chinese_model', label:'모델명(中)',   w:120 },
@@ -3805,6 +3807,15 @@ function PartsOrderTable({ parts, onPhotoClick, onAdd }) {
         {p.spec && <div style={{fontSize:11, color:'#5A6070', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>{p.spec}</div>}
       </div>
     );
+    // patch68: 분해도 (보기 전용)
+    if (key === 'diagram_url') {
+      if (!p.diagram_url) return <span className="empty-dot">●</span>;
+      return <PartThumbnail url={p.diagram_url} name={p.name} code={p.code} onClick={() => onPhotoClick && onPhotoClick({url:p.diagram_url, name:p.name, code:p.code, partId:p.id, column:'diagram_url', zoomable:true, readOnly:true})} />;
+    }
+    if (key === 'diagram_no') {
+      if (!p.diagram_no) return <span className="empty-dot">●</span>;
+      return <span style={{fontSize:13, fontWeight:500, color:'#1A1D23', fontVariantNumeric:'tabular-nums', wordBreak:'break-all', lineHeight:1.4}}>{p.diagram_no}</span>;
+    }
     if (key === 'big_category') {
       const tokens = (p.big_category || '').split('|').map(s => s.trim()).filter(Boolean);
       if (tokens.length === 0) return <span style={{display:'inline-block', padding:'2px 7px', border:'0.5px dashed #DDE1EB', color:'#9BA3B2', borderRadius:999, fontSize:11, whiteSpace:'nowrap'}}>미분류</span>;
@@ -3926,7 +3937,7 @@ function PartsOrderTable({ parts, onPhotoClick, onAdd }) {
                     {group.items.map((p, gIdx) => (
                       <tr key={p.id} className="as-data-row" style={gIdx % 2 === 1 ? {background:'#FAFBFC'} : undefined}>
                         {COLS.map(c => (
-                          <td key={c.key} style={{textAlign: c.key === 'name_spec' ? 'left' : c.key === 'price' ? 'right' : 'center', padding: c.key === 'image_url' ? '8px 4px' : c.key === 'name_spec' ? '10px 8px' : '8px 10px'}}>
+                          <td key={c.key} style={{textAlign: c.key === 'name_spec' ? 'left' : c.key === 'price' ? 'right' : 'center', padding: (c.key === 'image_url' || c.key === 'diagram_url') ? '8px 4px' : c.key === 'name_spec' ? '10px 8px' : '8px 10px'}}>
                             {renderCell(p, c.key)}
                           </td>
                         ))}
@@ -5212,10 +5223,10 @@ function OrderReceiveModal({ order, items, parts, pdfOpen, onLoad, onRead, onSav
 
 
 /* ═══ PART THUMBNAIL — 72px 투명 배경 ═══ */
-function PartThumbnail({ url, name, code, onClick }) {
+function PartThumbnail({ url, name, code, onClick, addTitle }) {
   if (!url) {
     return (
-      <div onClick={onClick} title={onClick ? '클릭하여 사진 추가' : undefined} style={{width:72,height:72,display:'inline-flex',alignItems:'center',justifyContent:'center',background:'#F4F6FA',borderRadius:6,color:'#9BA3B2',fontSize:28,fontWeight:300,cursor: onClick ? 'pointer' : 'default',userSelect:'none'}}>
+      <div onClick={onClick} title={onClick ? (addTitle || '클릭하여 사진 추가') : undefined} style={{width:72,height:72,display:'inline-flex',alignItems:'center',justifyContent:'center',background:'#F4F6FA',borderRadius:6,color:'#9BA3B2',fontSize:28,fontWeight:300,cursor: onClick ? 'pointer' : 'default',userSelect:'none'}}>
         {onClick ? '+' : (name || code || '?').toString().charAt(0)}
       </div>
     );
@@ -5461,6 +5472,115 @@ function PhotoLightbox({ url, name, code, partId, productId, table = 'parts', co
         </div>
       )}
     </div>
+  );
+}
+
+
+/* ═══ 분해도 No. — "1+2+5+7" 형식 헬퍼 + 번호판 (patch68) ═══ */
+const parseDiagramNo = (v) => {
+  const seen = new Set();
+  String(v || '').split(/[+,\s]+/).forEach(s => {
+    const n = parseInt(s, 10);
+    if (!isNaN(n) && n > 0 && n <= 9999) seen.add(n);
+  });
+  return Array.from(seen).sort((a, b) => a - b);
+};
+const formatDiagramNo = (nums) => (nums && nums.length > 0 ? [...nums].sort((a, b) => a - b).join('+') : null);
+
+function DiagramNoPicker({ value, position, onChange, onClose }) {
+  const popupRef = useRef(null);
+  const [pos, setPos] = useState({ top: position.top, left: position.left });
+  const [extra, setExtra] = useState('');
+  const nums = parseDiagramNo(value);
+  const selected = new Set(nums);
+  const overHundred = nums.filter(n => n > 100);
+
+  // ESC — capture 단계에서 먼저 받아 뒤의 모달이 같이 닫히지 않게 함
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
+
+  // 화면 밖으로 나가지 않게 위치 보정
+  useEffect(() => {
+    setPos({ top: position.top, left: position.left });
+    requestAnimationFrame(() => {
+      if (!popupRef.current) return;
+      const rect = popupRef.current.getBoundingClientRect();
+      const margin = 8;
+      const top = Math.max(margin, Math.min(position.top, window.innerHeight - margin - rect.height));
+      const left = Math.max(margin, Math.min(position.left, window.innerWidth - margin - rect.width));
+      setPos({ top, left });
+    });
+  }, [position.top, position.left]);
+
+  const toggle = (n) => {
+    const next = new Set(selected);
+    if (next.has(n)) next.delete(n); else next.add(n);
+    onChange(formatDiagramNo(Array.from(next)));
+  };
+
+  const addExtra = () => {
+    const added = parseDiagramNo(extra);
+    if (added.length === 0) { setExtra(''); return; }
+    onChange(formatDiagramNo(Array.from(new Set([...nums, ...added]))));
+    setExtra('');
+  };
+
+  return (
+    <>
+      <div onMouseDown={(e) => { e.stopPropagation(); onClose(); }} onClick={e => e.stopPropagation()}
+        style={{position:'fixed',inset:0,zIndex:9998,background:'transparent'}} />
+      <div ref={popupRef} onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}
+        style={{position:'fixed',top:pos.top,left:pos.left,zIndex:9999,background:'#fff',border:'0.5px solid #DDE1EB',borderRadius:6,boxShadow:'0 4px 12px rgba(0,0,0,0.12)',width:348,maxWidth:'calc(100vw - 16px)',maxHeight:'calc(100vh - 16px)',overflow:'auto'}}>
+        <div style={{padding:'8px 12px',background:'#FAFBFC',borderBottom:'0.5px solid #DDE1EB',fontSize:11,color:'#5A6070',display:'flex',justifyContent:'space-between',alignItems:'center',position:'sticky',top:0,zIndex:1}}>
+          <span>분해도 No. 선택{nums.length > 0 ? ` · ${nums.length}개` : ''}</span>
+          <span style={{color:'#9BA3B2'}}>ESC 닫기</span>
+        </div>
+        <div style={{padding:'8px 12px',borderBottom:'0.5px solid #DDE1EB',display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}}>
+          <span style={{fontSize:13,fontWeight:600,color: nums.length > 0 ? '#185FA5' : '#9BA3B2',fontVariantNumeric:'tabular-nums',wordBreak:'break-all',minWidth:0}}>
+            {nums.length > 0 ? nums.join('+') : '선택된 번호 없음'}
+          </span>
+          <button type="button" onClick={() => onChange(null)} disabled={nums.length === 0}
+            style={{flexShrink:0,padding:'3px 8px',fontSize:11,background:'#fff',color: nums.length === 0 ? '#C5CAD6' : '#5A6070',border:'0.5px solid #DDE1EB',borderRadius:4,cursor: nums.length === 0 ? 'default' : 'pointer',fontFamily:'inherit'}}>전체 해제</button>
+        </div>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(10, 1fr)',gap:3,padding:10}}>
+          {Array.from({ length: 100 }, (_, i) => i + 1).map(n => {
+            const on = selected.has(n);
+            return (
+              <button type="button" key={n} onClick={() => toggle(n)}
+                style={{height:28,padding:0,fontSize:12,fontWeight: on ? 600 : 400,fontFamily:'inherit',fontVariantNumeric:'tabular-nums',background: on ? '#185FA5' : '#fff',color: on ? '#fff' : '#1A1D23',border: on ? '0.5px solid #185FA5' : '0.5px solid #DDE1EB',borderRadius:4,cursor:'pointer'}}
+                onMouseEnter={e => { if (!on) e.currentTarget.style.background = '#F4F6FA'; }}
+                onMouseLeave={e => { if (!on) e.currentTarget.style.background = '#fff'; }}
+              >{n}</button>
+            );
+          })}
+        </div>
+        {overHundred.length > 0 && (
+          <div style={{display:'flex',flexWrap:'wrap',gap:4,padding:'0 10px 8px'}}>
+            {overHundred.map(n => (
+              <span key={n} style={{display:'inline-flex',alignItems:'center',gap:2,padding:'3px 4px 3px 8px',borderRadius:4,fontSize:11,fontWeight:500,background:'#E8EFF7',color:'#185FA5',fontVariantNumeric:'tabular-nums'}}>
+                {n}
+                <span onClick={() => toggle(n)} title="제거"
+                  style={{width:14,height:14,borderRadius:2,display:'inline-flex',alignItems:'center',justifyContent:'center',color:'#9BA3B2',fontSize:11,cursor:'pointer',lineHeight:1}}
+                  onMouseEnter={e => { e.currentTarget.style.background = '#FCEBEB'; e.currentTarget.style.color = '#CC2222'; }}
+                  onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#9BA3B2'; }}
+                >×</span>
+              </span>
+            ))}
+          </div>
+        )}
+        <div style={{padding:'8px 10px',background:'#FAFBFC',display:'flex',gap:4,borderTop:'0.5px solid #DDE1EB'}}>
+          <input value={extra} onChange={e => setExtra(e.target.value.replace(/[^0-9+,\s]/g, ''))}
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addExtra(); } }}
+            placeholder="100번 초과 번호 직접 입력 (예: 101+105)"
+            style={{flex:1,minWidth:0,padding:'4px 8px',fontSize:12,border:'0.5px solid #DDE1EB',borderRadius:4,fontFamily:'inherit'}}
+          />
+          <button type="button" onClick={addExtra} style={{padding:'4px 10px',fontSize:12,background:'#fff',color:'#185FA5',border:'0.5px solid #185FA5',borderRadius:4,cursor:'pointer',fontFamily:'inherit',flexShrink:0}}>추가</button>
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -6144,6 +6264,7 @@ function PartsTable({ parts, setParts, categories, setCategories, products, onPh
   const [editNameSpec, setEditNameSpec] = useState({ name: '', spec: '' }); // name_spec 통합 편집
   const [bigCatDropdown, setBigCatDropdown] = useState(null); // { id, top, left, width } | null
   const [modelDropdown, setModelDropdown] = useState(null); // { partId, top, left, width } | null
+  const [diagramNoDropdown, setDiagramNoDropdown] = useState(null); // { id, top, left } | null (patch68)
   const tableRef = useRef(null);
   const savedWidthsRef = useRef((() => {
     if (typeof window === 'undefined') return {};
@@ -6154,6 +6275,8 @@ function PartsTable({ parts, setParts, categories, setCategories, products, onPh
     { key:'code', label:'내부코드', w:90 },
     { key:'image_url', label:'사진', w:88 },
     { key:'name', label:'부품', w:260 },
+    { key:'diagram_url', label:'분해도', w:88 },
+    { key:'diagram_no', label:'분해도 No.', w:110 },
     { key:'big_category', label:'대분류', w:100 },
     { key:'category', label:'모델명(한국)', w:120 },
     { key:'chinese_model', label:'모델명(中)', w:94 },
@@ -6162,7 +6285,7 @@ function PartsTable({ parts, setParts, categories, setCategories, products, onPh
     { key:'price', label:'공임비', w:100 },
     { key:'_edit', label:'관리', w:60 },
   ];
-  const DEFAULT_W = { no:50, code:90, image_url:88, name:260, big_category:100, category:120, chinese_model:94, chinese_name:100, quantity:54, price:100, _edit:60 };
+  const DEFAULT_W = { no:50, code:90, image_url:88, name:260, diagram_url:88, diagram_no:110, big_category:100, category:120, chinese_model:94, chinese_name:100, quantity:54, price:100, _edit:60 };
 
   const startEdit = (id, field, value) => {
     setEditCell({ id, field });
@@ -6313,6 +6436,23 @@ function PartsTable({ parts, setParts, categories, setCategories, products, onPh
     if (error) alert('저장 실패: ' + error.message);
   };
 
+  // patch68: 분해도 No. 번호판
+  const openDiagramNoDropdown = (p, e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const popH = 470;
+    const margin = 8;
+    const proposedTop = rect.bottom + 4;
+    const flipUp = proposedTop + popH > window.innerHeight - margin;
+    const top = flipUp ? Math.max(margin, rect.top - popH - 4) : proposedTop;
+    setDiagramNoDropdown({ id: p.id, top, left: rect.left });
+  };
+
+  const saveDiagramNo = async (partId, newVal) => {
+    setParts(prev => prev.map(p => p.id === partId ? { ...p, diagram_no: newVal } : p));
+    const { error } = await supabase.from('parts').update({ diagram_no: newVal }).eq('id', partId);
+    if (error) alert('저장 실패: ' + error.message);
+  };
+
   const getW = (k) => savedWidthsRef.current[k] || DEFAULT_W[k] || 80;
 
   const startResize = (colIdx, colKey, e) => {
@@ -6363,7 +6503,7 @@ function PartsTable({ parts, setParts, categories, setCategories, products, onPh
           return groupedParts.map(group => (
             <Fragment key={group.key}>
               <tr>
-                <td colSpan={11} style={{padding:0, border:'none'}}>
+                <td colSpan={COLS.length} style={{padding:0, border:'none'}}>
                   <div style={{
                     background:'#1A1D23',
                     color:'#FFFFFF',
@@ -6426,6 +6566,14 @@ function PartsTable({ parts, setParts, categories, setCategories, products, onPh
                   <div style={{fontSize:12,color:'#5A6070',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{p.spec || <span className="empty-dot">●</span>}</div>
                 </div>
               )}
+            </td>
+            <td style={{textAlign:'center',padding:'8px 4px'}}>
+              <PartThumbnail url={p.diagram_url} name={p.name} code={p.code} addTitle="클릭하여 분해도 추가" onClick={() => onPhotoClick && onPhotoClick({ url: p.diagram_url || null, name: p.name, code: p.code, partId: p.id, column: 'diagram_url', skipResize: true, zoomable: true, filePrefix: 'diagram_' })} />
+            </td>
+            <td style={{textAlign:'center',padding:'8px 6px',cursor:'pointer'}} title="클릭하여 분해도 번호 선택" onClick={(e) => openDiagramNoDropdown(p, e)}>
+              {p.diagram_no
+                ? <span style={{fontSize:13,fontWeight:600,color:'#1A1D23',fontVariantNumeric:'tabular-nums',wordBreak:'break-all',lineHeight:1.4}}>{p.diagram_no}</span>
+                : <span className="empty-dot">●</span>}
             </td>
             <td style={{textAlign:'center',padding:'8px 6px',cursor:'pointer'}} onClick={(e) => openBigCatDropdown(p, e)}>
               {(() => {
@@ -6519,7 +6667,7 @@ function PartsTable({ parts, setParts, categories, setCategories, products, onPh
             </Fragment>
           ));
         })()}
-        {parts.length === 0 && <tr><td colSpan={11} className="empty">부품이 없습니다</td></tr>}
+        {parts.length === 0 && <tr><td colSpan={COLS.length} className="empty">부품이 없습니다</td></tr>}
       </tbody>
     </table>
     {bigCatDropdown && (() => {
@@ -6539,6 +6687,18 @@ function PartsTable({ parts, setParts, categories, setCategories, products, onPh
             onCancel={() => { setBigCatDropdown(null); setEditCell(null); }}
           />
         </>
+      );
+    })()}
+    {diagramNoDropdown && (() => {
+      const dropPart = parts.find(p => p.id === diagramNoDropdown.id);
+      if (!dropPart) return null;
+      return (
+        <DiagramNoPicker
+          value={dropPart.diagram_no}
+          position={diagramNoDropdown}
+          onChange={(v) => saveDiagramNo(diagramNoDropdown.id, v)}
+          onClose={() => setDiagramNoDropdown(null)}
+        />
       );
     })()}
     {modelDropdown && (() => {
@@ -7376,8 +7536,11 @@ function PartModal({ initial, categories, onSave, onDelete, onClose }) {
     chinese_model: initial?.chinese_model || '', chinese_name: initial?.chinese_name || '',
     quantity: initial?.quantity != null ? initial.quantity.toString() : '',
     big_category: initial?.big_category || '',
+    diagram_url: initial?.diagram_url || '', diagram_no: initial?.diagram_no || '',
   });
   const [imgFile, setImgFile] = useState(null);
+  const [diagramFile, setDiagramFile] = useState(null); // patch68
+  const [diagramNoPos, setDiagramNoPos] = useState(null); // patch68: { top, left } | null
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setF(p => ({ ...p, [k]: v }));
 
@@ -7403,6 +7566,14 @@ function PartModal({ initial, categories, onSave, onDelete, onClose }) {
     reader.readAsDataURL(file);
   };
 
+  // patch68: 분해도는 원본 File 그대로 (재인코딩 없음 — 제품분해도 patch60과 동일)
+  const handleDiagramChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setDiagramFile(file);
+    set('diagram_url', URL.createObjectURL(file));
+  };
+
   const handleSave = async () => {
     setSaving(true);
     let imgUrl = f.image_url;
@@ -7418,6 +7589,21 @@ function PartModal({ initial, categories, onSave, onDelete, onClose }) {
       imgUrl = urlData?.publicUrl || null;
     }
     if (imgUrl && typeof imgUrl === 'string' && imgUrl.startsWith('blob:')) imgUrl = null;
+    // patch68: 분해도 업로드
+    let diagramUrl = f.diagram_url;
+    if (diagramFile) {
+      const ext = ((diagramFile.name || '').split('.').pop() || 'png').toLowerCase();
+      const fileName = `diagram_${Date.now()}.${ext}`;
+      const { data, error } = await supabase.storage.from('parts-images').upload(fileName, diagramFile, { contentType: diagramFile.type || 'image/png', upsert: true });
+      if (error || !data) {
+        alert('분해도 업로드 실패: ' + (error?.message || '알 수 없는 오류') + '\n저장이 중단되었습니다.');
+        setSaving(false);
+        return;
+      }
+      const { data: urlData } = supabase.storage.from('parts-images').getPublicUrl(fileName);
+      diagramUrl = urlData?.publicUrl || null;
+    }
+    if (diagramUrl && typeof diagramUrl === 'string' && diagramUrl.startsWith('blob:')) diagramUrl = null;
     const qtyTrimmed = String(f.quantity).trim();
     const qtyVal = qtyTrimmed === '' ? null : Math.max(0, parseInt(qtyTrimmed) || 0);
     const trimOrNull = (v) => { const s = String(v ?? '').trim(); return s === '' ? null : s; };
@@ -7433,6 +7619,8 @@ function PartModal({ initial, categories, onSave, onDelete, onClose }) {
       chinese_name: trimOrNull(f.chinese_name),
       quantity: qtyVal,
       big_category: trimOrNull(f.big_category),
+      diagram_url: diagramUrl || null,
+      diagram_no: formatDiagramNo(parseDiagramNo(f.diagram_no)),
     });
     setSaving(false);
   };
@@ -7449,7 +7637,7 @@ function PartModal({ initial, categories, onSave, onDelete, onClose }) {
         <div className="modal-header"><h2>{isEdit ? '부품 수정' : '새 부품 추가'}</h2><button onClick={onClose} className="modal-close">✕</button></div>
         <div className="modal-body">
           {/* 이미지 */}
-          <div style={{display:'flex',justifyContent:'center',marginBottom:16}}>
+          <div style={{display:'flex',justifyContent:'center',gap:20,marginBottom:16}}>
             <label style={{cursor:'pointer',position:'relative'}}>
               {f.image_url ? <img src={f.image_url} alt="" style={{width:120,height:120,objectFit:'cover',borderRadius:8,border:'1px solid #DDE1EB'}} />
                 : <div style={{width:120,height:120,borderRadius:8,border:'2px dashed #DDE1EB',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',color:'#9BA3B2',fontSize:13}}>
@@ -7457,6 +7645,15 @@ function PartModal({ initial, categories, onSave, onDelete, onClose }) {
                 </div>}
               <input type="file" accept="image/*" onChange={handleImgChange} style={{display:'none'}} />
               {f.image_url && <div style={{textAlign:'center',fontSize:10,color:'#9BA3B2',marginTop:4}}>클릭하여 변경</div>}
+            </label>
+            {/* patch68: 분해도 */}
+            <label style={{cursor:'pointer',position:'relative'}}>
+              {f.diagram_url ? <img src={f.diagram_url} alt="" style={{width:120,height:120,objectFit:'contain',borderRadius:8,border:'1px solid #DDE1EB',background:'#fff'}} />
+                : <div style={{width:120,height:120,borderRadius:8,border:'2px dashed #DDE1EB',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',color:'#9BA3B2',fontSize:13}}>
+                  <span style={{fontSize:28}}>+</span><span>분해도 추가</span>
+                </div>}
+              <input type="file" accept="image/*" onChange={handleDiagramChange} style={{display:'none'}} />
+              {f.diagram_url && <div style={{textAlign:'center',fontSize:10,color:'#9BA3B2',marginTop:4}}>분해도 · 클릭하여 변경</div>}
             </label>
           </div>
           <div className="form-grid">
@@ -7466,6 +7663,13 @@ function PartModal({ initial, categories, onSave, onDelete, onClose }) {
           <div className="form-field">
             <label className="label">대분류</label>
             <div style={{padding:'8px 10px',background:'#FAFBFC',border:'0.5px solid #DDE1EB',borderRadius:6,fontSize:11,color:'#9BA3B2',lineHeight:1.5}}>저장 후 부속가격 테이블에서 대분류 선택 가능 (최대 3개)</div>
+          </div>
+          <div className="form-field">
+            <label className="label">분해도 No.</label>
+            <div onClick={(e) => { const rect = e.currentTarget.getBoundingClientRect(); setDiagramNoPos({ top: rect.bottom + 4, left: rect.left }); }}
+              style={{padding:'8px 10px',background:'#fff',border:'0.5px solid #DDE1EB',borderRadius:6,fontSize:13,cursor:'pointer',minHeight:36,display:'flex',alignItems:'center',color: f.diagram_no ? '#1A1D23' : '#9BA3B2',fontWeight: f.diagram_no ? 600 : 400,fontVariantNumeric:'tabular-nums',wordBreak:'break-all'}}>
+              {f.diagram_no || '클릭하여 번호 선택 (예: 1+2+5+7)'}
+            </div>
           </div>
           <div className="form-grid">
             <div className="form-field"><label className="label">모델명(中)</label><input value={f.chinese_model} onChange={e => set('chinese_model', e.target.value)} className="input" placeholder="예) DC990" /></div>
@@ -7484,6 +7688,14 @@ function PartModal({ initial, categories, onSave, onDelete, onClose }) {
           <button onClick={handleSave} className="btn-primary" disabled={saving}>{saving ? '저장 중...' : '저장'}</button>
         </div>
       </div>
+      {diagramNoPos && (
+        <DiagramNoPicker
+          value={f.diagram_no}
+          position={diagramNoPos}
+          onChange={(v) => set('diagram_no', v || '')}
+          onClose={() => setDiagramNoPos(null)}
+        />
+      )}
     </div>
   );
 }
