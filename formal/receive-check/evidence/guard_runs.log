@@ -1,0 +1,61 @@
+== gsane_NoDeadlock
+Finished computing initial states: 729 distinct states generated at 2026-11-25 15:14:05.
+Error: Invariant SanityNoDeadlock is violated.
+91915 states generated, 48052 distinct states found, 16012 states left on queue.
+The depth of the complete state graph search is 7.
+Finished in 01s at (2026-11-25 15:14:06)
+RESULT: exit 12 — invariant violated
+== gsane_NoRefuse
+Finished computing initial states: 729 distinct states generated at 2026-11-25 15:14:07.
+Error: Invariant SanityNoRefuse is violated.
+161158 states generated, 83300 distinct states found, 19406 states left on queue.
+The depth of the complete state graph search is 9.
+Finished in 01s at (2026-11-25 15:14:08)
+RESULT: exit 12 — invariant violated
+== gsane_NoDraft
+Finished computing initial states: 729 distinct states generated at 2026-11-25 15:14:09.
+Error: Invariant SanityNoDraft is violated.
+30401 states generated, 18839 distinct states found, 9511 states left on queue.
+The depth of the complete state graph search is 5.
+Finished in 00s at (2026-11-25 15:14:10)
+RESULT: exit 12 — invariant violated
+== gsane_NoEmpty
+Finished computing initial states: 729 distinct states generated at 2026-11-25 15:14:10.
+Error: Invariant SanityNoEmpty is violated.
+163677 states generated, 84890 distinct states found, 19761 states left on queue.
+The depth of the complete state graph search is 9.
+Finished in 01s at (2026-11-25 15:14:11)
+RESULT: exit 12 — invariant violated
+== gmut_lock
+Finished computing initial states: 729 distinct states generated at 2026-11-25 15:14:12.
+Error: Invariant CompositionSafe is violated.
+259435 states generated, 125872 distinct states found, 28531 states left on queue.
+The depth of the complete state graph search is 10.
+Finished in 01s at (2026-11-25 15:14:14)
+RESULT: exit 12 — invariant violated
+== gmut_snap
+Finished computing initial states: 729 distinct states generated at 2026-11-25 15:14:15.
+Error: Invariant ReceiptConfirmed is violated.
+203156 states generated, 107924 distinct states found, 23652 states left on queue.
+The depth of the complete state graph search is 10.
+Finished in 01s at (2026-11-25 15:14:16)
+RESULT: exit 12 — invariant violated
+== gmut_upd
+Finished computing initial states: 729 distinct states generated at 2026-11-25 15:14:17.
+Error: Invariant CompositionSafe is violated.
+245678 states generated, 132738 distinct states found, 25536 states left on queue.
+The depth of the complete state graph search is 11.
+Finished in 01s at (2026-11-25 15:14:19)
+RESULT: exit 12 — invariant violated
+== guard3
+Finished computing initial states: 729 distinct states generated at 2026-11-25 15:14:20.
+424249 states generated, 244775 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 26.
+Finished in 10s at (2026-11-25 15:14:29)
+RESULT: exit 0 — no violation
+== guard4
+Finished computing initial states: 6561 distinct states generated at 2026-11-25 15:14:40.
+35271714 states generated, 18507628 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 36.
+Finished in 01min 16s at (2026-11-25 15:15:56)
+RESULT: exit 0 — no violation
