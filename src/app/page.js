@@ -924,6 +924,18 @@ export default function Home() {
     URL.revokeObjectURL(url);
   };
 
+  /* ── 부품가격 엑셀 출력 (patch69) — 검색·필터와 무관하게 항상 전체 부품, 글자만 ── */
+  const exportPartsExcel = () => {
+    if (!parts || parts.length === 0) { alert('내보낼 부품이 없습니다.'); return; }
+    const d = new Date();
+    const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    const blob = new Blob([buildPartsCsv(parts)], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = `부품가격_전체_${stamp}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   /* ── AS 필터링 ── */
   const KPI_STATUS_MAP = { reception: ['접수','진단중'], repairing: ['수리중','부품대기'], done: ['완료'], norepair: ['수리X','폐기'] };
   const filteredAS = asRecords.filter(r => {
@@ -1643,6 +1655,10 @@ export default function Home() {
                     <span style={{fontSize:12,fontWeight:600}}>부속가격</span>
                     <div style={{display:'flex',alignItems:'center',gap:10}}>
                       <span style={{fontSize:12,color:'rgba(255,255,255,0.5)'}}>총 {filteredParts.length}건</span>
+                      <button onClick={exportPartsExcel} disabled={parts.length === 0} title={`전체 부품 ${parts.length}건을 엑셀 파일로 내려받기 (검색·필터와 무관, 사진 제외)`} style={{display:'inline-flex', alignItems:'center', gap:4, padding:'4px 9px', background:'transparent', border:'0.5px solid rgba(255,255,255,0.3)', color:'#fff', borderRadius:4, fontSize:11, cursor: parts.length === 0 ? 'not-allowed' : 'pointer', opacity: parts.length === 0 ? 0.4 : 1, fontFamily:'inherit'}}>
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
+                        엑셀 다운로드
+                      </button>
                       <button className="btn-primary" style={{fontSize:11,padding:'4px 12px'}} onClick={() => setModal({type:'part-new'})}>+ 새 부품</button>
                     </div>
                   </div>
@@ -4025,6 +4041,48 @@ function getCartGroupKey(item) {
     return cats[0];
   }
   return '공용/호환';
+}
+
+/* ═══ 부품가격 엑셀(CSV) 내보내기 — patch69. 글자만(사진 제외), 화면과 같은 그룹 순서 ═══ */
+const PARTS_EXPORT_HEADERS = ['No','구분','내부코드','부품','스펙','분해도 No.','대분류','모델명(한국)','모델명(中)','부속이름(中)','수량','공임비'];
+const csvCell = (v) => {
+  if (v == null) return '';
+  if (typeof v === 'number') return Number.isFinite(v) ? String(v) : '';
+  let t = String(v).replace(/\r\n?/g, '\n');
+  // 엑셀이 수식으로 실행하지 않도록 방어 (=, +, -, @ 로 시작하는 글자)
+  if (/^[=+\-@\t]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t)) t = "'" + t;
+  return '"' + t.replace(/"/g, '""') + '"';
+};
+function buildPartsCsv(parts) {
+  const groups = new Map();
+  (parts || []).forEach((p, idx) => {
+    const key = getCartGroupKey(p);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ p, no: idx + 1 });
+  });
+  const orderedKeys = CART_GROUP_ORDER.filter(k => groups.has(k));
+  const extraKeys = Array.from(groups.keys()).filter(k => !CART_GROUP_ORDER.includes(k));
+  const joinTokens = (v, re) => String(v || '').split(re).map(x => x.trim()).filter(Boolean).join(', ');
+  const lines = [PARTS_EXPORT_HEADERS.map(csvCell).join(',')];
+  [...orderedKeys, ...extraKeys].forEach(key => {
+    groups.get(key).forEach(({ p, no }) => {
+      lines.push([
+        no,
+        key,
+        p.code,
+        p.name,
+        p.spec,
+        formatDiagramNo(parseDiagramNo(p.diagram_no)),
+        joinTokens(p.big_category, /\|/),
+        joinTokens(p.category, /[\/,]/),
+        p.chinese_model,
+        p.chinese_name,
+        p.quantity,
+        p.price,
+      ].map(csvCell).join(','));
+    });
+  });
+  return '﻿' + lines.join('\r\n') + '\r\n';
 }
 
 const CART_COLS = [
