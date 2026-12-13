@@ -3813,8 +3813,8 @@ function PartsOrderTable({ parts, onPhotoClick, onAdd }) {
       return <PartThumbnail url={p.diagram_url} name={p.name} code={p.code} onClick={() => onPhotoClick && onPhotoClick({url:p.diagram_url, name:p.name, code:p.code, partId:p.id, column:'diagram_url', zoomable:true, readOnly:true})} />;
     }
     if (key === 'diagram_no') {
-      if (!p.diagram_no) return <span className="empty-dot">●</span>;
-      return <span style={{fontSize:13, fontWeight:500, color:'#1A1D23', fontVariantNumeric:'tabular-nums', wordBreak:'break-all', lineHeight:1.4}}>{p.diagram_no}</span>;
+      if (parseDiagramNo(p.diagram_no).length === 0) return <span className="empty-dot">●</span>;
+      return <DiagramNoChips value={p.diagram_no} />;
     }
     if (key === 'big_category') {
       const tokens = (p.big_category || '').split('|').map(s => s.trim()).filter(Boolean);
@@ -5487,6 +5487,19 @@ const parseDiagramNo = (v) => {
 };
 const formatDiagramNo = (nums) => (nums && nums.length > 0 ? [...nums].sort((a, b) => a - b).join('+') : null);
 
+// 분해도 번호 카드 — 번호마다 진한 파랑 배경 + 흰 글씨
+function DiagramNoChips({ value, align = 'center' }) {
+  const nums = parseDiagramNo(value);
+  if (nums.length === 0) return null;
+  return (
+    <div style={{display:'flex',flexWrap:'wrap',gap:3,justifyContent:align,alignItems:'center'}}>
+      {nums.map(n => (
+        <span key={n} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',minWidth:24,height:22,padding:'0 6px',borderRadius:4,fontSize:12,fontWeight:600,background:'#185FA5',color:'#fff',fontVariantNumeric:'tabular-nums',lineHeight:1}}>{n}</span>
+      ))}
+    </div>
+  );
+}
+
 function DiagramNoPicker({ value, position, onChange, onClose }) {
   const popupRef = useRef(null);
   const [pos, setPos] = useState({ top: position.top, left: position.left });
@@ -6571,8 +6584,8 @@ function PartsTable({ parts, setParts, categories, setCategories, products, onPh
               <PartThumbnail url={p.diagram_url} name={p.name} code={p.code} addTitle="클릭하여 분해도 추가" onClick={() => onPhotoClick && onPhotoClick({ url: p.diagram_url || null, name: p.name, code: p.code, partId: p.id, column: 'diagram_url', skipResize: true, zoomable: true, filePrefix: 'diagram_' })} />
             </td>
             <td style={{textAlign:'center',padding:'8px 6px',cursor:'pointer'}} title="클릭하여 분해도 번호 선택" onClick={(e) => openDiagramNoDropdown(p, e)}>
-              {p.diagram_no
-                ? <span style={{fontSize:13,fontWeight:600,color:'#1A1D23',fontVariantNumeric:'tabular-nums',wordBreak:'break-all',lineHeight:1.4}}>{p.diagram_no}</span>
+              {parseDiagramNo(p.diagram_no).length > 0
+                ? <DiagramNoChips value={p.diagram_no} />
                 : <span className="empty-dot">●</span>}
             </td>
             <td style={{textAlign:'center',padding:'8px 6px',cursor:'pointer'}} onClick={(e) => openBigCatDropdown(p, e)}>
@@ -7668,7 +7681,7 @@ function PartModal({ initial, categories, onSave, onDelete, onClose }) {
             <label className="label">분해도 No.</label>
             <div onClick={(e) => { const rect = e.currentTarget.getBoundingClientRect(); setDiagramNoPos({ top: rect.bottom + 4, left: rect.left }); }}
               style={{padding:'8px 10px',background:'#fff',border:'0.5px solid #DDE1EB',borderRadius:6,fontSize:13,cursor:'pointer',minHeight:36,display:'flex',alignItems:'center',color: f.diagram_no ? '#1A1D23' : '#9BA3B2',fontWeight: f.diagram_no ? 600 : 400,fontVariantNumeric:'tabular-nums',wordBreak:'break-all'}}>
-              {f.diagram_no || '클릭하여 번호 선택 (예: 1+2+5+7)'}
+              {parseDiagramNo(f.diagram_no).length > 0 ? <DiagramNoChips value={f.diagram_no} align="flex-start" /> : '클릭하여 번호 선택 (예: 1+2+5+7)'}
             </div>
           </div>
           <div className="form-grid">
